@@ -31,6 +31,7 @@ export default function App() {
   const [formVozilo, setFormVozilo] = useState({ registracija: '', model: '', trenutni_km: '', istek_registracije: '', iduci_servis_km: '' });
   const [formUrediVozilo, setFormUrediVozilo] = useState({ id: '', registracija: '', model: '', trenutni_km: '', istek_registracije: '', iduci_servis_km: '' });
   const [formRadnik, setFormRadnik] = useState({ ime_prezime: '', mobitel: '', kategorija: 'B' });
+  const [formUrediRadnik, setFormUrediRadnik] = useState({ id: '', ime_prezime: '', mobitel: '', kategorija: 'B' });
 
   const fetchAllData = async () => {
     setLoading(true);
@@ -131,6 +132,11 @@ export default function App() {
     setModal('urediVozilo');
   };
 
+  const openUrediRadnika = (r) => {
+    setFormUrediRadnik({ id: r.id, ime_prezime: r.ime_prezime, mobitel: r.mobitel || '', kategorija: r.kategorija || 'B' });
+    setModal('urediRadnika');
+  };
+
   const handleSavePrimopredaja = async (e) => {
     e.preventDefault();
     const vozilo = vozila.find(v => v.id === formPrimopredaja.vozilo_id);
@@ -206,6 +212,25 @@ export default function App() {
     fetchAllData();
   };
 
+  const handleUpdateRadnik = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('radnici').update({
+      ime_prezime: formUrediRadnik.ime_prezime,
+      mobitel: formUrediRadnik.mobitel,
+      kategorija: formUrediRadnik.kategorija
+    }).eq('id', formUrediRadnik.id);
+    if (error) return alert('Greška: ' + error.message);
+    setModal(null);
+    fetchAllData();
+  };
+
+  const handleDeleteRadnik = async () => {
+    if (!window.confirm(`Trajno obrisati radnika ${formUrediRadnik.ime_prezime}?`)) return;
+    await supabase.from('vozila').update({ trenutni_vozac_id: null }).eq('trenutni_vozac_id', formUrediRadnik.id);
+    await supabase.from('radnici').delete().eq('id', formUrediRadnik.id);
+    setModal(null);
+    fetchAllData();
+  };
   const exportCSV = () => {
     const headers = ['Registracija', 'Model', 'Vozač', 'KM', 'Istek Reg', 'Servis KM', 'Gorivo EUR', 'Servisi EUR', 'Potrošnja'];
     const rows = vozila.map(v => {
@@ -412,12 +437,26 @@ export default function App() {
 
         {isAdmin && activeTab === 'radnici' && (
           <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <div className="p-3 border-b flex justify-end"><button onClick={() => setModal('noviRadnik')} className="bg-slate-900 text-white px-3 py-1.5 rounded text-sm">+ Dodaj radnika</button></div>
+            <div className="p-3 border-b flex justify-between items-center">
+              <span className="font-bold text-slate-700 text-sm">Popis vozača ({radnici.length})</span>
+              <button onClick={() => setModal('noviRadnik')} className="bg-slate-900 text-white px-3 py-1.5 rounded text-sm">+ Dodaj radnika</button>
+            </div>
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b"><tr><th className="p-3">Ime i prezime</th><th className="p-3">Mobitel</th><th className="p-3">Kategorija</th></tr></thead>
+              <thead className="bg-slate-50 border-b">
+                <tr><th className="p-3">Ime i prezime</th><th className="p-3">Mobitel</th><th className="p-3">Kategorija</th><th className="p-3 text-right">Uredi</th></tr>
+              </thead>
               <tbody className="divide-y">
                 {radnici.map(r => (
-                  <tr key={r.id}><td className="p-3 font-bold">{r.ime_prezime}</td><td className="p-3">{r.mobitel || '-'}</td><td className="p-3">{r.kategorija}</td></tr>
+                  <tr key={r.id}>
+                    <td className="p-3 font-bold">{r.ime_prezime}</td>
+                    <td className="p-3">{r.mobitel || '-'}</td>
+                    <td className="p-3">{r.kategorija}</td>
+                    <td className="p-3 text-right">
+                      <button onClick={() => openUrediRadnika(r)} title="Uredi radnika" className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -438,6 +477,7 @@ export default function App() {
                 {modal === 'novoVozilo' && 'Dodaj novi kombi'}
                 {modal === 'urediVozilo' && 'Uredi kombi'}
                 {modal === 'noviRadnik' && 'Dodaj radnika'}
+                {modal === 'urediRadnika' && 'Uredi podatke radnika'}
               </h3>
               <button onClick={() => setModal(null)}><X className="w-5 h-5" /></button>
             </div>
@@ -482,7 +522,7 @@ export default function App() {
                 </select>
                 <input type="number" required placeholder="Kilometraža" value={formGorivo.kilometraza} onChange={e => setFormGorivo({ ...formGorivo, kilometraza: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm font-mono" />
                 <div className="grid grid-cols-2 gap-2">
- <input type="number" step="0.01" required placeholder="Litara (L)" value={formGorivo.litara} onChange={e => setFormGorivo({ ...formGorivo, litara: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                  <input type="number" step="0.01" required placeholder="Litara (L)" value={formGorivo.litara} onChange={e => setFormGorivo({ ...formGorivo, litara: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
                   <input type="number" step="0.01" required placeholder="Iznos (EUR)" value={formGorivo.iznos_eur} onChange={e => setFormGorivo({ ...formGorivo, iznos_eur: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
                 </div>
                 <button type="submit" className="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi gorivo</button>
@@ -547,6 +587,20 @@ export default function App() {
                   <option>B</option><option>B + E</option><option>C1</option><option>C</option>
                 </select>
                 <button type="submit" className="w-full bg-slate-900 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi radnika</button>
+              </form>
+            )}
+
+            {modal === 'urediRadnika' && (
+              <form onSubmit={handleUpdateRadnik} className="space-y-3">
+                <input type="text" required placeholder="Ime i prezime" value={formUrediRadnik.ime_prezime} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, ime_prezime: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <input type="text" placeholder="Mobitel" value={formUrediRadnik.mobitel} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, mobitel: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <select value={formUrediRadnik.kategorija} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, kategorija: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm">
+                  <option>B</option><option>B + E</option><option>C1</option><option>C</option>
+                </select>
+                <div className="flex gap-2 pt-2">
+                  <button type="submit" className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi promjene</button>
+                  <button type="button" onClick={handleDeleteRadnik} title="Obriši radnika" className="bg-red-50 text-red-600 border border-red-200 px-3.5 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                </div>
               </form>
             )}
           </div>
