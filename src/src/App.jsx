@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   Truck, Users, Fuel, Wrench, AlertTriangle, CheckCircle2,
-  Plus, ArrowRightLeft, Download, Search, RefreshCw, X, Pencil, Trash2
+  Plus, ArrowRightLeft, Download, Search, RefreshCw, X, Pencil, Trash2, Lock, Unlock, KeyRound
 } from 'lucide-react';
 
 // POVEZIVANJE NA TVOJU SUPABASE BAZU
@@ -19,6 +19,12 @@ export default function App() {
   const [servisi, setServisi] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // PIN zaštita za voditelja (zadani PIN je 1234)
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminPin, setAdminPin] = useState(() => localStorage.getItem('kombiflota_pin') || '1234');
+  const [pinInput, setPinInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
 
   // Modali
   const [modal, setModal] = useState(null);
@@ -91,6 +97,37 @@ export default function App() {
     });
     return map;
   }, [vozila, gorivo]);
+
+  // PIN provjera
+  const handlePinSubmit = (e) => {
+    e.preventDefault();
+    if (pinInput === adminPin) {
+      setIsAdmin(true);
+      setPinInput('');
+      setModal(null);
+    } else {
+      alert('Netočan PIN!');
+      setPinInput('');
+    }
+  };
+
+  const handleChangePin = (e) => {
+    e.preventDefault();
+    if (newPinInput.length < 4) {
+      alert('PIN mora imati najmanje 4 znamenke.');
+      return;
+    }
+    localStorage.setItem('kombiflota_pin', newPinInput);
+    setAdminPin(newPinInput);
+    setNewPinInput('');
+    setModal(null);
+    alert('Novi PIN je uspješno spremljen na ovom uređaju!');
+  };
+
+  const handleLockAdmin = () => {
+    setIsAdmin(false);
+    setActiveTab('dashboard');
+  };
 
   // Otvaranje modala s predodabranim vozilom
   const openPrimopredaja = (v = null) => {
@@ -349,7 +386,9 @@ export default function App() {
             </div>
             <div>
               <h1 className="font-bold text-lg leading-tight">KombiFlota Pro</h1>
-              <p className="text-xs text-slate-400">Online sustav • {vozila.length} vozila u bazi</p>
+              <p className="text-xs text-slate-400">
+                {isAdmin ? 'Način rada: Voditelj (Otključano)' : `Način rada: Vozač • ${vozila.length} vozila`}
+              </p>
             </div>
           </div>
 
@@ -360,35 +399,64 @@ export default function App() {
             <button onClick={() => openGorivo()} className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
               <Fuel className="w-4 h-4" /> Upiši gorivo
             </button>
+
+            {!isAdmin ? (
+              <button
+                onClick={() => { setPinInput(''); setModal('pin'); }}
+                className="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition"
+              >
+                <Lock className="w-4 h-4" /> Voditelj
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => { setNewPinInput(''); setModal('promjenaPin'); }}
+                  title="Promijeni PIN"
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-lg transition"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={handleLockAdmin}
+                  className="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition"
+                >
+                  <Unlock className="w-4 h-4" /> Zaključaj
+                </button>
+              </div>
+            )}
+
             <button onClick={fetchAllData} title="Osvježi podatke" className="bg-slate-800 hover:bg-slate-700 p-2 rounded-lg text-slate-300 transition">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-slate-800">
-          {[
-            { id: 'dashboard', label: 'Pregled flote', icon: Truck },
-            { id: 'primopredaje', label: 'Povijest vozača', icon: ArrowRightLeft },
-            { id: 'gorivo', label: 'Gorivo', icon: Fuel },
-            { id: 'servisi', label: 'Servisi i tehnički', icon: Wrench },
-            { id: 'radnici', label: 'Radnici', icon: Users },
-          ].map(tab => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
-                  activeTab === tab.id ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Navigacija - samo za Voditelja (Vozač vidi samo pregled flote) */}
+        {isAdmin && (
+          <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-slate-800">
+            {[
+              { id: 'dashboard', label: 'Pregled flote', icon: Truck },
+              { id: 'primopredaje', label: 'Povijest vozača', icon: ArrowRightLeft },
+              { id: 'gorivo', label: 'Gorivo', icon: Fuel },
+              { id: 'servisi', label: 'Servisi i tehnički', icon: Wrench },
+              { id: 'radnici', label: 'Radnici', icon: Users },
+            ].map(tab => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+                    activeTab === tab.id ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
@@ -398,28 +466,31 @@ export default function App() {
           <>
             {activeTab === 'dashboard' && (
               <div className="space-y-6">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="text-slate-500 text-xs font-medium uppercase">Aktivna vozila</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1">{vozila.length}</div>
-                    <div className="text-xs text-slate-500 mt-1">Zaduženo: {vozila.filter(v => v.trenutni_vozac_id).length}</div>
+                {/* Financijske i statusne kartice - samo za Voditelja */}
+                {isAdmin && (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-slate-500 text-xs font-medium uppercase">Aktivna vozila</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{vozila.length}</div>
+                      <div className="text-xs text-slate-500 mt-1">Zaduženo: {vozila.filter(v => v.trenutni_vozac_id).length}</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-slate-500 text-xs font-medium uppercase">Upozorenja (Reg/Servis)</div>
+                      <div className={`text-2xl font-bold mt-1 ${upozorenjaCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{upozorenjaCount}</div>
+                      <div className="text-xs text-slate-500 mt-1">Zahtijeva pažnju</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-slate-500 text-xs font-medium uppercase">Trošak goriva (ukupno)</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{ukupnoGorivoEur.toFixed(2)} €</div>
+                      <div className="text-xs text-slate-500 mt-1">{gorivo.length} točenja</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-slate-500 text-xs font-medium uppercase">Trošak servisa</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{ukupnoServisiEur.toFixed(2)} €</div>
+                      <div className="text-xs text-slate-500 mt-1">{servisi.length} zapisa</div>
+                    </div>
                   </div>
-                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="text-slate-500 text-xs font-medium uppercase">Upozorenja (Reg/Servis)</div>
-                    <div className={`text-2xl font-bold mt-1 ${upozorenjaCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{upozorenjaCount}</div>
-                    <div className="text-xs text-slate-500 mt-1">Zahtijeva pažnju</div>
-                  </div>
-                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="text-slate-500 text-xs font-medium uppercase">Trošak goriva (ukupno)</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1">{ukupnoGorivoEur.toFixed(2)} €</div>
-                    <div className="text-xs text-slate-500 mt-1">{gorivo.length} točenja</div>
-                  </div>
-                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="text-slate-500 text-xs font-medium uppercase">Trošak servisa</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1">{ukupnoServisiEur.toFixed(2)} €</div>
-                    <div className="text-xs text-slate-500 mt-1">{servisi.length} zapisa</div>
-                  </div>
-                </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="relative flex-1 min-w-[240px] max-w-md">
@@ -432,31 +503,35 @@ export default function App() {
                       className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
                     />
                   </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => setModal('novoVozilo')} className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
-                      <Plus className="w-4 h-4" /> Dodaj kombi
-                    </button>
-                    <button onClick={exportCSV} className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
-                      <Download className="w-4 h-4" /> Izvoz CSV
-                    </button>
-                  </div>
+                  {isAdmin && (
+                    <div className="flex gap-2">
+                      <button onClick={() => setModal('novoVozilo')} className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
+                        <Plus className="w-4 h-4" /> Dodaj kombi
+                      </button>
+                      <button onClick={exportCSV} className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
+                        <Download className="w-4 h-4" /> Izvoz CSV
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {vozila.length === 0 ? (
                   <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-12 text-center">
                     <Truck className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-slate-800">Baza je spremna! Dodaj prvi kombi i radnike</h3>
+                    <h3 className="text-lg font-bold text-slate-800">Nema unesenih vozila</h3>
                     <p className="text-slate-500 text-sm max-w-md mx-auto mt-1 mb-5">
-                      Tvoja Supabase baza je uspješno spojena. Klikni na gumb ispod kako bi unio svoje kombije i popis vozača.
+                      {isAdmin ? 'Klikni na gumb ispod kako bi unio svoje kombije i popis vozača.' : 'Voditelj još nije unio vozila u sustav.'}
                     </p>
-                    <div className="flex justify-center gap-3">
-                      <button onClick={() => setModal('novoVozilo')} className="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium">
-                        + Dodaj prvi kombi
-                      </button>
-                      <button onClick={() => setModal('noviRadnik')} className="bg-slate-800 text-white px-5 py-2.5 rounded-lg text-sm font-medium">
-                        + Dodaj radnika
-                      </button>
-                    </div>
+                    {isAdmin && (
+                      <div className="flex justify-center gap-3">
+                        <button onClick={() => setModal('novoVozilo')} className="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium">
+                          + Dodaj prvi kombi
+                        </button>
+                        <button onClick={() => setModal('noviRadnik')} className="bg-slate-800 text-white px-5 py-2.5 rounded-lg text-sm font-medium">
+                          + Dodaj radnika
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -472,13 +547,15 @@ export default function App() {
                                   <span className="inline-block bg-slate-900 text-white font-mono font-bold text-sm px-2.5 py-1 rounded">
                                     {v.registracija}
                                   </span>
-                                  <button
-                                    onClick={() => openUrediVozilo(v)}
-                                    title="Uredi podatke kombija"
-                                    className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                  >
-                                    <Pencil className="w-4 h-4" />
-                                  </button>
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => openUrediVozilo(v)}
+                                      title="Uredi podatke kombija"
+                                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </button>
+                                  )}
                                 </div>
                                 <h3 className="font-bold text-slate-800 mt-2">{v.model}</h3>
                               </div>
@@ -511,23 +588,27 @@ export default function App() {
                                 <span className="text-slate-500">Idući servis na:</span>
                                 <span className="font-medium text-slate-700">{v.iduci_servis_km.toLocaleString('hr-HR')} km</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-slate-500">Prosječna potrošnja:</span>
-                                <span className="font-semibold text-slate-800">{potrosnja ? `${potrosnja} L/100km` : 'Premalo unosa'}</span>
-                              </div>
+                              {isAdmin && (
+                                <div className="flex justify-between">
+                                  <span className="text-slate-500">Prosječna potrošnja:</span>
+                                  <span className="font-semibold text-slate-800">{potrosnja ? `${potrosnja} L/100km` : 'Premalo unosa'}</span>
+                                </div>
+                              )}
                             </div>
                           </div>
 
-                          <div className="bg-slate-50 px-4 py-3 border-t border-slate-100 grid grid-cols-3 gap-2">
-                            <button onClick={() => openPrimopredaja(v)} className="text-xs font-medium bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 py-1.5 rounded text-center">
+                          <div className={`bg-slate-50 px-4 py-3 border-t border-slate-100 grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
+                            <button onClick={() => openPrimopredaja(v)} className="text-xs font-medium bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 py-2 rounded text-center">
                               Vozač
                             </button>
-                            <button onClick={() => openGorivo(v)} className="text-xs font-medium bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 py-1.5 rounded text-center">
+                            <button onClick={() => openGorivo(v)} className="text-xs font-medium bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 py-2 rounded text-center">
                               + Gorivo
                             </button>
-                            <button onClick={() => openServis(v)} className="text-xs font-medium bg-white hover:bg-amber-50 text-amber-700 border border-slate-200 py-1.5 rounded text-center">
-                              + Servis
-                            </button>
+                            {isAdmin && (
+                              <button onClick={() => openServis(v)} className="text-xs font-medium bg-white hover:bg-amber-50 text-amber-700 border border-slate-200 py-2 rounded text-center">
+                                + Servis
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -537,7 +618,7 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'primopredaje' && (
+            {isAdmin && activeTab === 'primopredaje' && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex justify-between items-center">
                   <h2 className="font-bold text-slate-800">Evidencija zaduženja i primopredaja</h2>
@@ -578,7 +659,7 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'gorivo' && (
+            {isAdmin && activeTab === 'gorivo' && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex justify-between items-center">
                   <h2 className="font-bold text-slate-800">Evidencija točenja goriva</h2>
@@ -613,7 +694,7 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'servisi' && (
+            {isAdmin && activeTab === 'servisi' && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex justify-between items-center">
                   <h2 className="font-bold text-slate-800">Servisi, popravci i tehnički pregledi</h2>
@@ -648,7 +729,7 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'radnici' && (
+            {isAdmin && activeTab === 'radnici' && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex justify-between items-center">
                   <h2 className="font-bold text-slate-800">Popis vozača ({radnici.length})</h2>
@@ -696,6 +777,8 @@ export default function App() {
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-bold text-lg text-slate-900">
+                {modal === 'pin' && 'Prijava voditelja (PIN)'}
+                {modal === 'promjenaPin' && 'Promjena PIN-a voditelja'}
                 {modal === 'primopredaja' && 'Primopredaja kombija'}
                 {modal === 'gorivo' && 'Unos točenja goriva'}
                 {modal === 'servis' && 'Unos servisa / tehničkog'}
@@ -705,6 +788,48 @@ export default function App() {
               </h3>
               <button onClick={() => setModal(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
             </div>
+
+            {modal === 'pin' && (
+              <form onSubmit={handlePinSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Unesi PIN za otključavanje opcija voditelja</label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoFocus
+                    required
+                    placeholder="••••"
+                    value={pinInput}
+                    onChange={e => setPinInput(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg p-3 text-center text-2xl tracking-widest font-mono"
+                  />
+                </div>
+                <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg text-sm">
+                  Otključaj
+                </button>
+              </form>
+            )}
+
+            {modal === 'promjenaPin' && (
+              <form onSubmit={handleChangePin} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Novi PIN (najmanje 4 znamenke)</label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoFocus
+                    required
+                    placeholder="Npr. 5588"
+                    value={newPinInput}
+                    onChange={e => setNewPinInput(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg p-3 text-center text-2xl tracking-widest font-mono"
+                  />
+                </div>
+                <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm">
+                  Spremi novi PIN
+                </button>
+              </form>
+            )}
 
             {modal === 'primopredaja' && (
               <form onSubmit={handleSavePrimopredaja} className="space-y-4">
@@ -788,142 +913,3 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Vrsta</label>
-                    <select value={formServis.tip_servisa} onChange={e => setFormServis({ ...formServis, tip_servisa: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
-                      <option>Mali servis</option>
-                      <option>Veliki servis</option>
-                      <option>Tehnički i registracija</option>
-                      <option>Gume</option>
-                      <option>Izvanredni kvar</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Datum</label>
-                    <input type="date" required value={formServis.datum} onChange={e => setFormServis({ ...formServis, datum: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Kilometraža</label>
-                    <input type="number" required value={formServis.kilometraza} onChange={e => setFormServis({ ...formServis, kilometraza: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Trošak (EUR)</label>
-                    <input type="number" step="0.01" required value={formServis.trosak_eur} onChange={e => setFormServis({ ...formServis, trosak_eur: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Opis radova</label>
-                  <input type="text" placeholder="Ulje, filteri, kočione pločice..." value={formServis.opis} onChange={e => setFormServis({ ...formServis, opis: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                </div>
-                <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Novi idući servis (KM)</label>
-                    <input type="number" placeholder="Opcionalno" value={formServis.novi_iduci_servis_km} onChange={e => setFormServis({ ...formServis, novi_iduci_servis_km: e.target.value })} className="w-full border border-slate-300 rounded p-2 text-xs font-mono" />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Novi istek reg. (Datum)</label>
-                    <input type="date" value={formServis.novi_istek_reg} onChange={e => setFormServis({ ...formServis, novi_istek_reg: e.target.value })} className="w-full border border-slate-300 rounded p-2 text-xs" />
-                  </div>
-                </div>
-                <button type="submit" className="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 rounded-lg text-sm">Spremi zapis servisa</button>
-              </form>
-            )}
-
-            {modal === 'novoVozilo' && (
-              <form onSubmit={handleSaveVozilo} className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Registracija</label>
-                    <input type="text" required placeholder="ZG-1234-AB" value={formVozilo.registracija} onChange={e => setFormVozilo({ ...formVozilo, registracija: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono uppercase" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Marka i model</label>
-                    <input type="text" required placeholder="VW Crafter 2.0 TDI" value={formVozilo.model} onChange={e => setFormVozilo({ ...formVozilo, model: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Trenutni kilometri</label>
-                    <input type="number" required placeholder="145000" value={formVozilo.trenutni_km} onChange={e => setFormVozilo({ ...formVozilo, trenutni_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Idući servis (na KM)</label>
-                    <input type="number" required placeholder="160000" value={formVozilo.iduci_servis_km} onChange={e => setFormVozilo({ ...formVozilo, iduci_servis_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Datum isteka registracije / tehničkog</label>
-                  <input type="date" required value={formVozilo.istek_registracije} onChange={e => setFormVozilo({ ...formVozilo, istek_registracije: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                </div>
-                <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg text-sm">Dodaj kombi u flotu</button>
-              </form>
-            )}
-
-            {modal === 'urediVozilo' && (
-              <form onSubmit={handleUpdateVozilo} className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Registracija</label>
-                    <input type="text" required value={formUrediVozilo.registracija} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, registracija: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono uppercase" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Marka i model</label>
-                    <input type="text" required value={formUrediVozilo.model} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, model: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Trenutni kilometri</label>
-                    <input type="number" required value={formUrediVozilo.trenutni_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, trenutni_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Idući servis (na KM)</label>
-                    <input type="number" required value={formUrediVozilo.iduci_servis_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, iduci_servis_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Datum isteka registracije / tehničkog</label>
-                  <input type="date" required value={formUrediVozilo.istek_registracije} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, istek_registracije: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                </div>
-                <div className="flex gap-2 pt-2">
-                  <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm">
-                    Spremi promjene
-                  </button>
-                  <button type="button" onClick={handleDeleteVozilo} title="Obriši kombi" className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {modal === 'noviRadnik' && (
-              <form onSubmit={handleSaveRadnik} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ime i prezime radnika</label>
-                  <input type="text" required placeholder="Ivan Horvat" value={formRadnik.ime_prezime} onChange={e => setFormRadnik({ ...formRadnik, ime_prezime: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Broj mobitela</label>
-                    <input type="text" placeholder="098 123 4567" value={formRadnik.mobitel} onChange={e => setFormRadnik({ ...formRadnik, mobitel: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Vozačka kategorija</label>
-                    <select value={formRadnik.kategorija} onChange={e => setFormRadnik({ ...formRadnik, kategorija: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
-                      <option>B</option>
-                      <option>B + E</option>
-                      <option>C1</option>
-                      <option>C</option>
-                    </select>
-                  </div>
-                </div>
-                <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg text-sm">Spremi radnika</button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
