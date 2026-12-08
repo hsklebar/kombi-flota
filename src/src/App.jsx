@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   Truck, Users, Fuel, Wrench, AlertTriangle, CheckCircle2,
-  Plus, ArrowRightLeft, Download, Search, RefreshCw, X
+  Plus, ArrowRightLeft, Download, Search, RefreshCw, X, Pencil, Trash2
 } from 'lucide-react';
 
 // POVEZIVANJE NA TVOJU SUPABASE BAZU
@@ -28,6 +28,7 @@ export default function App() {
   const [formGorivo, setFormGorivo] = useState({ vozilo_id: '', radnik_id: '', datum: new Date().toISOString().split('T')[0], litara: '', iznos_eur: '', kilometraza: '' });
   const [formServis, setFormServis] = useState({ vozilo_id: '', datum: new Date().toISOString().split('T')[0], tip_servisa: 'Mali servis', opis: '', trosak_eur: '', kilometraza: '', novi_iduci_servis_km: '', novi_istek_reg: '' });
   const [formVozilo, setFormVozilo] = useState({ registracija: '', model: '', trenutni_km: '', istek_registracije: '', iduci_servis_km: '' });
+  const [formUrediVozilo, setFormUrediVozilo] = useState({ id: '', registracija: '', model: '', trenutni_km: '', istek_registracije: '', iduci_servis_km: '' });
   const [formRadnik, setFormRadnik] = useState({ ime_prezime: '', mobitel: '', kategorija: 'B' });
 
   // Učitavanje svih podataka iz Supabase baze
@@ -129,6 +130,18 @@ export default function App() {
       novi_istek_reg: ''
     });
     setModal('servis');
+  };
+
+  const openUrediVozilo = (v) => {
+    setFormUrediVozilo({
+      id: v.id,
+      registracija: v.registracija,
+      model: v.model,
+      trenutni_km: v.trenutni_km,
+      istek_registracije: v.istek_registracije,
+      iduci_servis_km: v.iduci_servis_km
+    });
+    setModal('urediVozilo');
   };
 
   // Spremanje primopredaje
@@ -238,6 +251,39 @@ export default function App() {
       return;
     }
     setFormVozilo({ registracija: '', model: '', trenutni_km: '', istek_registracije: '', iduci_servis_km: '' });
+    setModal(null);
+    fetchAllData();
+  };
+
+  // Spremanje izmjena postojećeg vozila
+  const handleUpdateVozilo = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('vozila').update({
+      registracija: formUrediVozilo.registracija.toUpperCase(),
+      model: formUrediVozilo.model,
+      trenutni_km: Number(formUrediVozilo.trenutni_km),
+      istek_registracije: formUrediVozilo.istek_registracije,
+      iduci_servis_km: Number(formUrediVozilo.iduci_servis_km)
+    }).eq('id', formUrediVozilo.id);
+
+    if (error) {
+      alert('Greška pri ažuriranju vozila: ' + error.message);
+      return;
+    }
+    setModal(null);
+    fetchAllData();
+  };
+
+  // Brisanje vozila
+  const handleDeleteVozilo = async () => {
+    if (!window.confirm(`Jesi li siguran da želiš trajno obrisati kombi ${formUrediVozilo.registracija} i sve njegove zapise?`)) {
+      return;
+    }
+    const { error } = await supabase.from('vozila').delete().eq('id', formUrediVozilo.id);
+    if (error) {
+      alert('Greška pri brisanju: ' + error.message);
+      return;
+    }
     setModal(null);
     fetchAllData();
   };
@@ -422,9 +468,18 @@ export default function App() {
                           <div className="p-5">
                             <div className="flex justify-between items-start gap-2">
                               <div>
-                                <span className="inline-block bg-slate-900 text-white font-mono font-bold text-sm px-2.5 py-1 rounded">
-                                  {v.registracija}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-block bg-slate-900 text-white font-mono font-bold text-sm px-2.5 py-1 rounded">
+                                    {v.registracija}
+                                  </span>
+                                  <button
+                                    onClick={() => openUrediVozilo(v)}
+                                    title="Uredi podatke kombija"
+                                    className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                  >
+                                    <Pencil className="w-4 h-4" />
+                                  </button>
+                                </div>
                                 <h3 className="font-bold text-slate-800 mt-2">{v.model}</h3>
                               </div>
                               <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 ${
@@ -645,6 +700,7 @@ export default function App() {
                 {modal === 'gorivo' && 'Unos točenja goriva'}
                 {modal === 'servis' && 'Unos servisa / tehničkog'}
                 {modal === 'novoVozilo' && 'Dodaj novo kombi vozilo'}
+                {modal === 'urediVozilo' && 'Uredi podatke kombija'}
                 {modal === 'noviRadnik' && 'Dodaj novog radnika'}
               </h3>
               <button onClick={() => setModal(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
@@ -801,6 +857,43 @@ export default function App() {
                   <input type="date" required value={formVozilo.istek_registracije} onChange={e => setFormVozilo({ ...formVozilo, istek_registracije: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
                 </div>
                 <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg text-sm">Dodaj kombi u flotu</button>
+              </form>
+            )}
+
+            {modal === 'urediVozilo' && (
+              <form onSubmit={handleUpdateVozilo} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Registracija</label>
+                    <input type="text" required value={formUrediVozilo.registracija} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, registracija: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono uppercase" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Marka i model</label>
+                    <input type="text" required value={formUrediVozilo.model} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, model: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Trenutni kilometri</label>
+                    <input type="number" required value={formUrediVozilo.trenutni_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, trenutni_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Idući servis (na KM)</label>
+                    <input type="number" required value={formUrediVozilo.iduci_servis_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, iduci_servis_km: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Datum isteka registracije / tehničkog</label>
+                  <input type="date" required value={formUrediVozilo.istek_registracije} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, istek_registracije: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm">
+                    Spremi promjene
+                  </button>
+                  <button type="button" onClick={handleDeleteVozilo} title="Obriši kombi" className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </form>
             )}
 
