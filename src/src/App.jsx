@@ -625,3 +625,66 @@ export default function App() {
                   <input type="number" placeholder="Novi servis (KM)" value={formServis.novi_iduci_servis_km} onChange={e => setFormServis({ ...formServis, novi_iduci_servis_km: e.target.value })} className="w-full border rounded-lg p-2 text-xs" />
                   <input type="date" value={formServis.novi_istek_reg} onChange={e => setFormServis({ ...formServis, novi_istek_reg: e.target.value })} className="w-full border rounded-lg p-2 text-xs" />
                 </div>
+<button type="submit" className="w-full bg-amber-600 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi servis</button>
+              </form>
+            )}
+
+            {modal === 'novoVozilo' && (
+              <form onSubmit={handleSaveVozilo} className="space-y-3">
+                <input type="text" required placeholder="Registracija (npr. KC-915-GS)" value={formVozilo.registracija} onChange={e => setFormVozilo({ ...formVozilo, registracija: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm font-mono uppercase" />
+                <input type="text" required placeholder="Marka i model" value={formVozilo.model} onChange={e => setFormVozilo({ ...formVozilo, model: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" required placeholder="Trenutni KM" value={formVozilo.trenutni_km} onChange={e => setFormVozilo({ ...formVozilo, trenutni_km: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                  <input type="number" required placeholder="Idući servis KM" value={formVozilo.iduci_servis_km} onChange={e => setFormVozilo({ ...formVozilo, iduci_servis_km: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                </div>
+                <input type="date" required value={formVozilo.istek_registracije} onChange={e => setFormVozilo({ ...formVozilo, istek_registracije: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <button type="submit" className="w-full bg-slate-900 text-white py-2.5 rounded-lg font-semibold text-sm">Dodaj kombi</button>
+              </form>
+            )}
+
+            {modal === 'urediVozilo' && (
+              <form onSubmit={handleUpdateVozilo} className="space-y-3">
+                <input type="text" required value={formUrediVozilo.registracija} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, registracija: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm font-mono uppercase" />
+                <input type="text" required value={formUrediVozilo.model} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, model: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" required value={formUrediVozilo.trenutni_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, trenutni_km: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                  <input type="number" required value={formUrediVozilo.iduci_servis_km} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, iduci_servis_km: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                </div>
+                <input type="date" required value={formUrediVozilo.istek_registracije} onChange={e => setFormUrediVozilo({ ...formUrediVozilo, istek_registracije: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <div className="flex gap-2 pt-2">
+                  <button type="submit" className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi promjene</button>
+                  <button type="button" onClick={handleDeleteVozilo} className="bg-red-50 text-red-600 border border-red-200 px-3.5 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              </form>
+            )}
+
+            {modal === 'noviRadnik' && (
+              <form onSubmit={handleSaveRadnik} className="space-y-3">
+                <input type="text" required placeholder="Ime i prezime" value={formRadnik.ime_prezime} onChange={e => setFormRadnik({ ...formRadnik, ime_prezime: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <input type="text" placeholder="Mobitel" value={formRadnik.mobitel} onChange={e => setFormRadnik({ ...formRadnik, mobitel: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <select value={formRadnik.kategorija} onChange={e => setFormRadnik({ ...formRadnik, kategorija: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm">
+                  <option>B</option><option>B + E</option><option>C1</option><option>C</option>
+                </select>
+                <button type="submit" className="w-full bg-slate-900 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi radnika</button>
+              </form>
+            )}
+
+            {modal === 'urediRadnika' && (
+              <form onSubmit={handleUpdateRadnik} className="space-y-3">
+                <input type="text" required placeholder="Ime i prezime" value={formUrediRadnik.ime_prezime} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, ime_prezime: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <input type="text" placeholder="Mobitel" value={formUrediRadnik.mobitel} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, mobitel: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm" />
+                <select value={formUrediRadnik.kategorija} onChange={e => setFormUrediRadnik({ ...formUrediRadnik, kategorija: e.target.value })} className="w-full border rounded-lg p-2.5 text-sm">
+                  <option>B</option><option>B + E</option><option>C1</option><option>C</option>
+                </select>
+                <div className="flex gap-2 pt-2">
+                  <button type="submit" className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-semibold text-sm">Spremi promjene</button>
+                  <button type="button" onClick={handleDeleteRadnik} title="Obriši radnika" className="bg-red-50 text-red-600 border border-red-200 px-3.5 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
